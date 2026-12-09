@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default locale is English. UI text lives in the Compose sources as literals;
+         this file holds only the launcher/app chrome. -->
+    <string name="app_name">TopWay RootFlasher</string>
+</resources>

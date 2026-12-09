@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+*.apk
+# ...but the bundled Magisk APK is a required build asset, not a build output.
+!app/src/main/assets/*.apk
+.idea/
+*.iml
+.DS_Store
