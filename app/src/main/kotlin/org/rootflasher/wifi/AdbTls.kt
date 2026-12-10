@@ -3,12 +3,15 @@ package org.rootflasher.wifi
 import org.conscrypt.Conscrypt
 import org.rootflasher.adb.AdbIdentity
 import java.net.Socket
-import java.security.KeyStore
+import java.net.Socket as JSocket
+import java.security.Principal
+import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
-import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLSocket
+import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509TrustManager
 
 /**
@@ -22,12 +25,28 @@ object AdbTls {
 
     /** TLS context whose client identity is [identity]'s cert + key; trusts any peer. */
     fun context(identity: AdbIdentity): SSLContext {
-        val ks = KeyStore.getInstance("PKCS12").apply { load(null, null) }
-        ks.setKeyEntry("adb", identity.privateKey, CHARS, arrayOf<java.security.cert.Certificate>(identity.certificate))
-        val kmf = KeyManagerFactory.getInstance("PKIX").apply { init(ks, CHARS) }
         val ctx = SSLContext.getInstance("TLS", provider)
-        ctx.init(kmf.keyManagers, arrayOf(TRUST_ALL), SecureRandom())
+        ctx.init(arrayOf(FixedKeyManager(identity)), arrayOf(TRUST_ALL), SecureRandom())
         return ctx
+    }
+
+    /**
+     * Always presents the adb cert, regardless of the server's requested key types or
+     * acceptable-CA list. adb's CertificateRequest doesn't list our self-signed issuer,
+     * so a default KeyManager would decline and the device replies with a
+     * `certificate_required` TLS alert — which is exactly what we must avoid.
+     */
+    private class FixedKeyManager(private val identity: AdbIdentity) : X509ExtendedKeyManager() {
+        private val alias = "adb"
+        private val chain = arrayOf(identity.certificate)
+        override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?) = arrayOf(alias)
+        override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: JSocket?) = alias
+        override fun chooseEngineClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, engine: SSLEngine?) = alias
+        override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?) = arrayOf(alias)
+        override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: JSocket?) = alias
+        override fun chooseEngineServerAlias(keyType: String?, issuers: Array<out Principal>?, engine: SSLEngine?) = alias
+        override fun getCertificateChain(alias: String?): Array<X509Certificate> = chain
+        override fun getPrivateKey(alias: String?): PrivateKey = identity.privateKey
     }
 
     /** Upgrade an already-connected plaintext [socket] to TLS (STARTTLS-style). */
@@ -42,8 +61,6 @@ object AdbTls {
     /** RFC 5705 exporter — label "adb-label\0" (NUL included), 64 bytes, as AOSP uses. */
     fun exportKeyingMaterial(ssl: SSLSocket): ByteArray =
         Conscrypt.exportKeyingMaterial(ssl, "adb-label\u0000", null, 64)
-
-    private val CHARS = CharArray(0)
 
     private val TRUST_ALL = object : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
