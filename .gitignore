@@ -4,6 +4,11 @@ local.properties
 *.apk
 # ...but the bundled Magisk APK is a required build asset, not a build output.
 !app/src/main/assets/*.apk
+# Release signing secrets — NEVER commit these.
+keystore.properties
+keystore/
+*.jks
+*.keystore
 .idea/
 *.iml
 .DS_Store
