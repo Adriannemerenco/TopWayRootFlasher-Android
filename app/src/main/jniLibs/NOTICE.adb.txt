@@ -1,0 +1,5 @@
+libadb.so (per-ABI) is the Android Debug Bridge (adb) client from the Android Open
+Source Project, licensed under the Apache License 2.0. It is bundled as a native
+executable (named lib*.so so Android extracts it to the app's native library dir)
+and invoked exactly as the desktop app invokes adb.exe. Source: AOSP
+platform/packages/modules/adb.

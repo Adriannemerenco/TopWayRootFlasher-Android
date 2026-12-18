@@ -22,8 +22,8 @@ android {
         applicationId = "org.rootflasher"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.2.0"
+        versionCode = 3
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -63,6 +63,10 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // BouncyCastle ships duplicate OSGI metadata across its jars.
         resources.excludes += "/META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        // Extract the bundled adb (libadb.so) to the native-lib dir so it can be exec'd,
+        // and don't strip it (it's an executable, not a loadable library).
+        jniLibs.useLegacyPackaging = true
+        jniLibs.keepDebugSymbols += "**/libadb.so"
     }
 }
 

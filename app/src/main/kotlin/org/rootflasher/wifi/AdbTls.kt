@@ -23,9 +23,24 @@ import javax.net.ssl.X509TrustManager
 object AdbTls {
     private val provider by lazy { Conscrypt.newProvider() }
 
-    /** TLS context whose client identity is [identity]'s cert + key; trusts any peer. */
+    /**
+     * Pairing TLS context — uses the BUNDLED Conscrypt provider, which exposes the
+     * RFC-5705 keying-material export the SPAKE2 password needs.
+     */
     fun context(identity: AdbIdentity): SSLContext {
         val ctx = SSLContext.getInstance("TLS", provider)
+        ctx.init(arrayOf(FixedKeyManager(identity)), arrayOf(TRUST_ALL), SecureRandom())
+        return ctx
+    }
+
+    /**
+     * Connection TLS context — uses the PLATFORM provider (system Conscrypt). Its
+     * layered STARTTLS socket presents our client certificate correctly; the bundled
+     * Conscrypt provider does not after plaintext I/O on the socket (the device then
+     * replies `certificate_required`). Matches the working Shizuku adb client.
+     */
+    fun connectionContext(identity: AdbIdentity): SSLContext {
+        val ctx = SSLContext.getInstance("TLSv1.3")
         ctx.init(arrayOf(FixedKeyManager(identity)), arrayOf(TRUST_ALL), SecureRandom())
         return ctx
     }
@@ -54,6 +69,13 @@ object AdbTls {
         val ssl = ctx.socketFactory.createSocket(socket, host, port, true) as SSLSocket
         ssl.enabledProtocols = arrayOf("TLSv1.3")
         ssl.useClientMode = true
+        ssl.startHandshake()
+        return ssl
+    }
+
+    /** Minimal STARTTLS upgrade (platform provider) — no extra SSLParameters, like Shizuku. */
+    fun upgrade(ctx: SSLContext, socket: Socket, host: String, port: Int): SSLSocket {
+        val ssl = ctx.socketFactory.createSocket(socket, host, port, true) as SSLSocket
         ssl.startHandshake()
         return ssl
     }

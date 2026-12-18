@@ -40,7 +40,9 @@ object WifiAdb {
                 A_CNXN -> { conn.acceptCnxn(m); return AdbConnectionShell(conn, "$host:$port") }
                 A_STLS -> {
                     conn.send(AdbConnection.Msg(A_STLS, STLS_VERSION, 0, ByteArray(0)))
-                    val ssl = AdbTls.startTls(AdbTls.context(identity), socket, host, port)
+                    // Platform TLS provider for the connection: it presents the client cert in
+                    // STARTTLS mode; the bundled Conscrypt (used for pairing) does not here.
+                    val ssl = AdbTls.upgrade(AdbTls.connectionContext(identity), socket, host, port)
                     conn.setChannel(StreamChannel(ssl.inputStream, ssl.outputStream, ssl))
                     val after = conn.recv()
                     if (after.command != A_CNXN)

@@ -17,12 +17,11 @@ import org.rootflasher.core.Flasher
 import org.rootflasher.core.MagiskCheck
 import org.rootflasher.core.Marker
 import org.rootflasher.core.Shell
+import org.rootflasher.adb.AdbBinaryShell
 import org.rootflasher.adb.AdbConnectionShell
 import org.rootflasher.adb.AdbIdentity
 import org.rootflasher.transport.local.LocalShell
 import org.rootflasher.usb.UsbConnector
-import org.rootflasher.wifi.AdbPairing
-import org.rootflasher.wifi.WifiAdb
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -97,7 +96,15 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun closeAdb() {
         (adb as? AdbConnectionShell)?.close()
+        (adb as? AdbBinaryShell)?.close()
         adb = null
+    }
+
+    /** Bundled native adb (libadb.so in the native-lib dir), with a private HOME for its key/server. */
+    private fun adbBinary(): AdbBinaryShell {
+        val nativeDir = getApplication<Application>().applicationInfo.nativeLibraryDir
+        val home = File(getApplication<Application>().filesDir, "adbhome")
+        return AdbBinaryShell("$nativeDir/libadb.so", home)
     }
     fun setAddress(value: String) = update { copy(address = value, connected = false) }
     fun setPairAddress(value: String) = update { copy(pairAddress = value) }
@@ -108,7 +115,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         val (host, port) = parseEndpoint(_state.value.pairAddress)
         val code = _state.value.pairCode.trim()
         if (!Regex("""\d{6}""").matches(code)) throw FlashException("Enter the 6-digit pairing code from the head unit.")
-        withContext(Dispatchers.IO) { AdbPairing.pair(host, port, code, identity) }
+        withContext(Dispatchers.IO) { adbBinary().pair(host, port, code) }
         update { copy(paired = true, pairCode = "", status = "Paired. Now enter the wireless-debugging IP:port and connect.") }
         log("Wireless debugging paired with $host:$port.")
     }
@@ -143,7 +150,8 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
             }
             Mode.HOST -> {
                 val (host, port) = parseEndpoint(_state.value.address)
-                val shell = withContext(Dispatchers.IO) { WifiAdb.connect(host, port, identity) }
+                val shell = adbBinary()
+                withContext(Dispatchers.IO) { shell.connect(host, port) }
                 adb = shell
                 verifyIdentity(shell)
             }
