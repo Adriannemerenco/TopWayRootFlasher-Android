@@ -55,10 +55,14 @@ class Flasher(
             val firmware = Firmware.read(files.firmware, work, log)
             progress(25); log("Reference init_boot verified against the OTA manifest.")
             require(patchedHash != firmware.stockHash, "A stock init_boot was selected. Choose the Magisk-patched image.")
-            require(firmware.version != "unknown", "For this OS, choose the full APP ZIP that contains OS_Config.")
+            // Any OS build is accepted when its live init_boot is byte-identical to this ZIP's
+            // stock image (or already the chosen patch): that hash check below is the gate,
+            // not the version string. Topway ships the same init_boot across many builds.
             val version = adb.shell("getprop ro.tw.version")
-            require(version == firmware.version,
-                "The head unit's OS version does not match the reference firmware.\nUnit: $version\nZIP: ${firmware.version}")
+            require(OS_VERSION.matches(version), "Unrecognised OS version on the head unit: \"$version\"")
+            if (version != firmware.version)
+                log("Unit OS $version differs from the ZIP (${firmware.version}). " +
+                    "Continuing only if the unit's init_boot is identical to the ZIP's stock image.")
             require(adb.shell("getprop ro.product.device").startsWith("uis7865"),
                 "Expected a TS105 / UIS7865 head unit.")
             require(adb.shell("getprop ro.boot.flash.locked") == "0",
@@ -73,7 +77,8 @@ class Flasher(
                 "Unexpected init_boot partition size.")
             val currentHash = remoteHash(node)
             require(currentHash == firmware.stockHash || currentHash == patchedHash,
-                "The current init_boot differs from both the reference and the chosen patch. Write stopped.")
+                "The current init_boot differs from both the reference and the chosen patch. Write stopped.\n" +
+                    "Unit: $version\nZIP: ${firmware.version}\nUnit init_boot SHA-256: $currentHash")
             log("OS $version. Current slot ${slot.substring(1).uppercase()}. Root access obtained.")
 
             val backup = File(backupRoot, timestamp() + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 6))
@@ -171,6 +176,10 @@ class Flasher(
             try { adb.shell("rm -f $directory/Magisk.apk; rmdir $directory") }
             catch (_: Exception) { log("APK temporary directory kept on the unit.") }
         }
+    }
+
+    private companion object {
+        val OS_VERSION = Regex("""V[0-9.]+_[0-9]{8}\.[0-9]{6}_OS-[A-Za-z0-9_-]+""")
     }
 
     private fun operationJson(version: String, slot: String, stockHash: String, patchedHash: String, status: String): String =

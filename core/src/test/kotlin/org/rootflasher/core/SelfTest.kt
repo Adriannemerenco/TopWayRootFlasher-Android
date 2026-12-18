@@ -45,7 +45,8 @@ object SelfTest {
             val magiskApk = File(dataDir, "Magisk-v30.4.apk").path
 
             for (mode in listOf("success", "already-patched", "wrong-slot", "wrong-stock",
-                    "no-root", "readback-error", "rollback-error", "bad-backup", "apk-install-error")) {
+                    "no-root", "readback-error", "rollback-error", "bad-backup", "apk-install-error",
+                    "other-build", "other-build-other-boot")) {
                 val fake = FakeShell(mode, reference.stock, patched, reference.version)
                 val flasher = Flasher(fake, { }, { }, marker, File(work, "backups/$mode"))
                 var failed = false
@@ -54,9 +55,9 @@ object SelfTest {
                     flasher.install(FlashFiles(zip, File(dataDir, "init_boot_p.img").path, magiskApk))
                 } catch (e: Exception) { failed = true; error = e.message ?: "" }
 
-                if (failed != (mode != "success" && mode != "already-patched"))
+                if (failed != (mode != "success" && mode != "already-patched" && mode != "other-build"))
                     throw Exception("Unexpected result: $mode: $error")
-                if (mode == "success" && (fake.writes != 1 || !fake.current.contentEquals(patched)))
+                if ((mode == "success" || mode == "other-build") && (fake.writes != 1 || !fake.current.contentEquals(patched)))
                     throw Exception("Write check failed")
                 if (mode == "success" && fake.apkInstalls != 1) throw Exception("APK was not installed")
                 if (mode == "already-patched" && fake.apkInstalls != 0) throw Exception("Newer manager was replaced")
@@ -64,7 +65,7 @@ object SelfTest {
                     throw Exception("Rollback check failed")
                 if (mode == "rollback-error" && !error.contains("Do not reboot"))
                     throw Exception("Uncertain write warning missing")
-                if (mode in listOf("wrong-slot", "wrong-stock", "no-root", "bad-backup", "already-patched", "apk-install-error") && fake.writes != 0)
+                if (mode in listOf("wrong-slot", "wrong-stock", "other-build-other-boot", "no-root", "bad-backup", "already-patched", "apk-install-error") && fake.writes != 0)
                     throw Exception("Unexpected partition write: $mode")
                 lines.add("PASS: $mode")
             }
@@ -113,7 +114,7 @@ class FakeShell(
     }
 
     override fun shell(command: String, seconds: Int): String = when {
-        command == "getprop ro.tw.version" -> version
+        command == "getprop ro.tw.version" -> if (mode.startsWith("other-build")) "V17.1.1_20270301.120000_OS-EN" else version
         command == "getprop ro.product.device" -> "uis7865_6h10_go"
         command == "getprop ro.boot.flash.locked" -> "0"
         command == "getprop ro.boot.slot_suffix" -> if (mode == "wrong-slot") "_x" else "_a"
@@ -139,7 +140,7 @@ class FakeShell(
             val hash = when {
                 path == "/system/bin/run-as" -> Marker.HELPER_HASH
                 path.contains("/by-name/") ->
-                    if (mode == "wrong-stock" || ((mode == "readback-error" || mode == "rollback-error") && writes == 1))
+                    if (mode == "wrong-stock" || mode == "other-build-other-boot" || ((mode == "readback-error" || mode == "rollback-error") && writes == 1))
                         "0".repeat(64) else Firmware.hash(current)
                 else -> Firmware.hash(remote[path]!!)
             }

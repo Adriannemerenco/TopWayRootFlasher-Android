@@ -115,7 +115,10 @@ transports, is only confirmable against a physical OTG-attached TS105.
 ## Safety
 
 This tool writes a bootloader-adjacent partition. It refuses to proceed unless the
-bootloader reports unlocked, the OS version matches the chosen firmware, the device is a
-`uis7865`, and every image hash matches. It always backs up stock `init_boot` (verified)
+bootloader reports unlocked, the device is a `uis7865`, the factory `run-as` is the verified
+one, and every image hash matches. The unit's OS build may differ from the chosen firmware
+ZIP: it is accepted only when its live `init_boot` is byte-identical to that ZIP's stock image
+(or already the chosen patch), so any later build that ships the same `init_boot` (e.g. the
+May through Dec 2026 V17.1.1 builds) works with the same ZIP and patch. It always backs up stock `init_boot` (verified)
 before writing and rolls back automatically on a failed write. Keep the unit powered during
 the write step.
