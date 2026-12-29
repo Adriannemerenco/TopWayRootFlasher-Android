@@ -1,5 +1,7 @@
 package org.rootflasher.wifi
 
+import org.rootflasher.core.tr
+
 import org.rootflasher.adb.AdbConnection
 import org.rootflasher.adb.AdbConnection.Companion.A_AUTH
 import org.rootflasher.adb.AdbConnection.Companion.A_CNXN
@@ -46,7 +48,7 @@ object WifiAdb {
                     conn.setChannel(StreamChannel(ssl.inputStream, ssl.outputStream, ssl))
                     val after = conn.recv()
                     if (after.command != A_CNXN)
-                        throw FlashException("Expected CNXN after TLS, got 0x${after.command.toString(16)}. Pair the unit first?")
+                        throw FlashException(tr("Expected CNXN after TLS, got 0x${after.command.toString(16)}. Pair the unit first?", "Ожидался CNXN после TLS, получено 0x${after.command.toString(16)}. Магнитола сопряжена?"))
                     conn.acceptCnxn(after)
                     return AdbConnectionShell(conn, "$host:$port")
                 }

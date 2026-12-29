@@ -1,5 +1,7 @@
 package org.rootflasher
 
+import org.rootflasher.core.tr
+
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -36,14 +38,14 @@ data class UiState(
     val firmwareName: String = "",
     val address: String = "",
     val connected: Boolean = false,
-    val identity: String = "Connection not verified",
-    val status: String = "Connect the head unit to begin.",
+    val identity: String = tr("Connection not verified", "Подключение не проверено"),
+    val status: String = tr("Connect the head unit to begin.", "Подключите магнитолу, чтобы начать."),
     val log: List<String> = emptyList(),
     val progress: Int = 0,
     val busy: Boolean = false,
     val rebootAllowed: Boolean = false,
     val awaitingSetup: Boolean = false,
-    val setupResult: String = "Waiting for Magisk setup",
+    val setupResult: String = tr("Waiting for Magisk setup", "Ожидание настройки Magisk"),
     val error: String? = null,
     val pairAddress: String = "",
     val pairCode: String = "",
@@ -76,7 +78,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         update { copy(log = log + stamped) }
     }
 
-    fun chooseMode(mode: Mode) = update { copy(mode = mode, step = 1, connected = false, identity = "Connection not verified") }
+    fun chooseMode(mode: Mode) = update { copy(mode = mode, step = 1, connected = false, identity = tr("Connection not verified", "Подключение не проверено")) }
     fun goStep(step: Int) = update { copy(step = step) }
 
     /** True while there is somewhere to go back to in-app (so the system Back shouldn't exit). */
@@ -90,7 +92,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
             update { copy(step = s.step - 1, error = null) }
         } else {
             closeAdb()
-            update { copy(mode = null, step = 0, connected = false, error = null, identity = "Connection not verified") }
+            update { copy(mode = null, step = 0, connected = false, error = null, identity = tr("Connection not verified", "Подключение не проверено")) }
         }
     }
 
@@ -114,10 +116,10 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
     fun pair() = guarded {
         val (host, port) = parseEndpoint(_state.value.pairAddress)
         val code = _state.value.pairCode.trim()
-        if (!Regex("""\d{6}""").matches(code)) throw FlashException("Enter the 6-digit pairing code from the head unit.")
+        if (!Regex("""\d{6}""").matches(code)) throw FlashException(tr("Enter the 6-digit pairing code from the head unit.", "Введите 6-значный код сопряжения с магнитолы."))
         withContext(Dispatchers.IO) { adbBinary().pair(host, port, code) }
-        update { copy(paired = true, pairCode = "", status = "Paired. Now enter the wireless-debugging IP:port and connect.") }
-        log("Wireless debugging paired with $host:$port.")
+        update { copy(paired = true, pairCode = "", status = tr("Paired. Now enter the wireless-debugging IP:port and connect.", "Сопряжено. Теперь введите IP:port беспроводной отладки и подключитесь.")) }
+        log(tr("Wireless debugging paired with $host:$port.", "Беспроводная отладка сопряжена с $host:$port."))
     }
 
     fun pickFirmware(uri: Uri) {
@@ -127,7 +129,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
                 val path = withContext(Dispatchers.IO) { resolveToFile(uri) }
                 update { copy(firmwarePath = path, firmwareName = File(path).name, busy = false) }
             } catch (e: Exception) {
-                update { copy(busy = false, error = "Could not open the file: ${e.message}") }
+                update { copy(busy = false, error = tr("Could not open the file: ${e.message}", "Не удалось открыть файл: ${e.message}")) }
             }
         }
     }
@@ -155,12 +157,12 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
                 adb = shell
                 verifyIdentity(shell)
             }
-            null -> throw FlashException("Choose a mode first.")
+            null -> throw FlashException(tr("Choose a mode first.", "Сначала выберите режим."))
         }
     }
 
     fun connectUsb() = guarded {
-        if (_state.value.mode != Mode.HOST) throw FlashException("USB is available only in host mode.")
+        if (_state.value.mode != Mode.HOST) throw FlashException(tr("USB is available only in host mode.", "USB доступен только в режиме host."))
         val shell = withContext(Dispatchers.IO) {
             UsbConnector.connect(getApplication(), File(getApplication<Application>().filesDir, "adb"))
         }
@@ -172,24 +174,24 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         val model = withContext(Dispatchers.IO) { shell.shell("getprop ro.product.device") }
         val version = withContext(Dispatchers.IO) { shell.shell("getprop ro.tw.version") }
         if (!model.startsWith("uis7865") || !version.startsWith("V17.1.1_"))
-            throw FlashException("This device is not recognized as a TS105 / UIS7865.")
+            throw FlashException(tr("This device is not recognized as a TS105 / UIS7865.", "Это устройство не распознано как TS105 / UIS7865."))
         update {
             copy(
                 connected = true,
-                identity = "Connected: $model\n$version",
-                status = "Head unit connected.",
+                identity = tr("Connected: $model\n$version", "Подключено: $model\n$version"),
+                status = tr("Head unit connected.", "Магнитола подключена."),
                 step = if (awaitingSetup) 4 else 3,
             )
         }
-        log("Connection verified. OS $version")
+        log(tr("Connection verified. OS $version", "Подключение проверено. ОС $version"))
     }
 
     fun install() = guarded {
         val st = _state.value
-        val shell = adb ?: throw FlashException("Check the connection first.")
-        val firmware = st.firmwarePath ?: throw FlashException("Choose the firmware in step 1 first.")
-        if (!st.connected) throw FlashException("Check the connection first.")
-        update { copy(rebootAllowed = false, progress = 0, status = "Installing…", setupResult = "Waiting for Magisk setup") }
+        val shell = adb ?: throw FlashException(tr("Check the connection first.", "Сначала проверьте подключение."))
+        val firmware = st.firmwarePath ?: throw FlashException(tr("Choose the firmware in step 1 first.", "Сначала выберите прошивку на шаге 1."))
+        if (!st.connected) throw FlashException(tr("Check the connection first.", "Сначала проверьте подключение."))
+        update { copy(rebootAllowed = false, progress = 0, status = tr("Installing…", "Установка…"), setupResult = tr("Waiting for Magisk setup", "Ожидание настройки Magisk")) }
         val flasher = Flasher(
             adb = shell,
             log = ::log,
@@ -204,34 +206,34 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
             copy(
                 rebootAllowed = true,
                 awaitingSetup = true,
-                status = if (result.alreadyPatched) "The chosen image is already installed." else "Write verified. You can reboot the unit.",
+                status = if (result.alreadyPatched) tr("The chosen image is already installed.", "Выбранный образ уже установлен.") else tr("Write verified. You can reboot the unit.", "Запись подтверждена. Можно перезагрузить магнитолу."),
                 step = 4,
             )
         }
     }
 
     fun reboot() = guarded {
-        val shell = adb ?: throw FlashException("Not connected to the head unit.")
-        if (!_state.value.rebootAllowed) throw FlashException("Reboot is available after a confirmed write.")
+        val shell = adb ?: throw FlashException(tr("Not connected to the head unit.", "Нет подключения к магнитоле."))
+        if (!_state.value.rebootAllowed) throw FlashException(tr("Reboot is available after a confirmed write.", "Перезагрузка доступна после подтверждённой записи."))
         withContext(Dispatchers.IO) { shell.run(listOf("-s", shell.target, "reboot")) }
-        update { copy(rebootAllowed = false, connected = false, step = 2, identity = "Reconnect after it boots.") }
+        update { copy(rebootAllowed = false, connected = false, step = 2, identity = tr("Reconnect after it boots.", "Переподключитесь после загрузки.")) }
     }
 
     fun verifyRoot() = guarded {
-        val shell = adb ?: throw FlashException("Connect to the unit first.")
-        update { copy(setupResult = "Checking Magisk…") }
+        val shell = adb ?: throw FlashException(tr("Connect to the unit first.", "Сначала подключитесь к магнитоле."))
+        update { copy(setupResult = tr("Checking Magisk…", "Проверка Magisk…")) }
         try {
             val result = withContext(Dispatchers.IO) { MagiskCheck.verify(shell) }
             log(result)
-            update { copy(setupResult = "✓ Root confirmed", status = "Root confirmed.", awaitingSetup = false) }
+            update { copy(setupResult = tr("✓ Root confirmed", "✓ Root подтверждён"), status = tr("Root confirmed.", "Root подтверждён."), awaitingSetup = false) }
         } catch (e: Exception) {
-            update { copy(setupResult = "Check incomplete") }
+            update { copy(setupResult = tr("Check incomplete", "Проверка не завершена")) }
             throw e
         }
     }
 
     fun openMagisk() = guarded {
-        val shell = adb ?: throw FlashException("Connect to the unit first.")
+        val shell = adb ?: throw FlashException(tr("Connect to the unit first.", "Сначала подключитесь к магнитоле."))
         withContext(Dispatchers.IO) { shell.shell("am start -n com.topjohnwu.magisk/.ui.MainActivity") }
     }
 
@@ -243,7 +245,7 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
         val parts = text.trim().split(":")
         val port = parts.getOrNull(1)?.toIntOrNull()
         if (parts.size != 2 || port == null || port !in 1..65535)
-            throw FlashException("Enter an IPv4 address and port, e.g. 192.168.1.160:41313.")
+            throw FlashException(tr("Enter an IPv4 address and port, e.g. 192.168.1.160:41313.", "Введите IPv4-адрес и порт, напр. 192.168.1.160:41313."))
         return parts[0] to port
     }
 
@@ -254,8 +256,8 @@ class FlasherViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 block()
             } catch (e: Exception) {
-                log(e.message ?: "Error")
-                update { copy(status = "Operation stopped. See the log for details.", error = e.message ?: "Error") }
+                log(e.message ?: tr("Error", "Ошибка"))
+                update { copy(status = tr("Operation stopped. See the log for details.", "Операция остановлена. Подробности в журнале."), error = e.message ?: tr("Error", "Ошибка")) }
             } finally {
                 update { copy(busy = false) }
             }

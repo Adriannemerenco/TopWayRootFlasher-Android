@@ -1,5 +1,7 @@
 package org.rootflasher.wifi
 
+import org.rootflasher.core.tr
+
 import com.flyfish233.crypto.spake2.Spake2Context
 import com.flyfish233.crypto.spake2.Spake2Role
 import org.bouncycastle.crypto.digests.SHA256Digest
@@ -63,7 +65,7 @@ object AdbPairing {
                 val decrypted = try {
                     cipher.decrypt(encPeer)
                 } catch (e: Exception) {
-                    throw FlashException("Pairing failed — check the 6-digit code and try again.")
+                    throw FlashException(tr("Pairing failed — check the 6-digit code and try again.", "Сопряжение не удалось — проверьте 6-значный код и повторите."))
                 }
                 if (decrypted.size != PEER_INFO_SIZE) throw FlashException("Pairing: malformed peer info.")
                 // Success: the head unit now trusts our ADB key.

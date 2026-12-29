@@ -16,6 +16,8 @@ import java.util.UUID
 object SelfTest {
     @JvmStatic
     fun main(args: Array<String>) {
+        // Pin the locale so the English message assertions below are deterministic.
+        java.util.Locale.setDefault(java.util.Locale.ENGLISH)
         val reportPath = if (args.size > 2) args[2] else "self-test.txt"
         val lines = ArrayList<String>()
         val work = Files.createTempDirectory("RootFlasherTests-" + UUID.randomUUID().toString().replace("-", "")).toFile()

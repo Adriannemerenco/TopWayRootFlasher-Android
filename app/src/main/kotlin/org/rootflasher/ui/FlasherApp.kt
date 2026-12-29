@@ -1,5 +1,7 @@
 package org.rootflasher.ui
 
+import org.rootflasher.core.tr
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,7 +72,7 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
 @Composable private fun Header(canGoBack: Boolean, enabled: Boolean, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (canGoBack) {
-            TextButton(onClick = onBack, enabled = enabled) { Text("← Back") }
+            TextButton(onClick = onBack, enabled = enabled) { Text(tr("← Back", "← Назад")) }
             Spacer(Modifier.padding(4.dp))
         }
         Text("TopWay RootFlasher", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -78,16 +80,16 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
 }
 
 @Composable private fun ModePicker(viewModel: FlasherViewModel) {
-    Text("Choose a mode", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("Choose a mode", "Выберите режим"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(10.dp))
     ModeCard(
-        title = "Flash another head unit (host)",
-        desc = "This device connects to the head unit over Wi-Fi debugging (or USB-OTG) and flashes it, like a PC.",
+        title = tr("Flash another head unit (host)", "Прошить другую магнитолу (host)"),
+        desc = tr("This device connects to the head unit over Wi-Fi debugging (or USB-OTG) and flashes it, like a PC.", "Это устройство подключается к магнитоле по Wi-Fi (или USB-OTG) и прошивает её, как ПК."),
     ) { viewModel.chooseMode(Mode.HOST) }
     Spacer(Modifier.height(10.dp))
     ModeCard(
-        title = "Root this head unit",
-        desc = "The app runs on the head unit itself and roots the device it is installed on.",
+        title = tr("Root this head unit", "Рутировать эту магнитолу"),
+        desc = tr("The app runs on the head unit itself and roots the device it is installed on.", "Приложение работает на самой магнитоле и рутирует устройство, на котором установлено."),
     ) { viewModel.chooseMode(Mode.LOCAL) }
 }
 
@@ -98,13 +100,13 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(desc, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
-            Button(onClick = onClick) { Text("Select") }
+            Button(onClick = onClick) { Text(tr("Select", "Выбрать")) }
         }
     }
 }
 
 @Composable private fun StepIndicator(state: UiState) {
-    val steps = listOf("1. Files", "2. Connection", "3. Install", "4. Finish")
+    val steps = listOf(tr("1. Files", "1. Файлы"), tr("2. Connection", "2. Подключение"), tr("3. Install", "3. Установка"), tr("4. Finish", "4. Готово"))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         steps.forEachIndexed { i, label ->
             val active = state.step == i + 1
@@ -129,23 +131,25 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
 }
 
 @Composable private fun FilesStep(state: UiState, onPick: () -> Unit, onNext: () -> Unit) {
-    Section("Choose files") {
-        Text("Select your head unit's firmware. The Magisk-patched init_boot image and the Magisk 30.4 APK are bundled in the app.")
+    Section(tr("Choose files", "Выбор файлов")) {
+        Text(tr("Select your head unit's firmware. The Magisk-patched init_boot image and the Magisk 30.4 APK are bundled in the app.", "Выберите прошивку вашей магнитолы. Образ init_boot с патчем Magisk и APK Magisk 30.4 встроены в приложение."))
+        Spacer(Modifier.height(8.dp))
+        Text(tr("The firmware ZIP must be on the device that performs the rooting: this Android device in host mode, or the head unit itself in self-root mode.", "Файл прошивки (ZIP) должен быть на устройстве, которое выполняет рутирование: на этом Android-устройстве в режиме host или на самой магнитоле в self-root."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onPick, enabled = !state.busy) { Text("Choose firmware (.zip)") }
+        OutlinedButton(onClick = onPick, enabled = !state.busy) { Text(tr("Choose firmware (.zip)", "Выбрать прошивку (.zip)")) }
         if (state.firmwareName.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("Selected: ${state.firmwareName}", fontWeight = FontWeight.SemiBold)
+            Text(tr("Selected: ${state.firmwareName}", "Выбрано: ${state.firmwareName}"), fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onNext, enabled = state.firmwarePath != null) { Text("Next →") }
+        Button(onClick = onNext, enabled = state.firmwarePath != null) { Text(tr("Next →", "Далее →")) }
     }
 }
 
 @Composable private fun ConnectionStep(state: UiState, viewModel: FlasherViewModel) {
-    Section("Connect the head unit") {
+    Section(tr("Connect the head unit", "Подключение магнитолы")) {
         if (state.mode == Mode.HOST) {
-            Text("Put both devices on the same network. On the head unit enable Wireless debugging and enter the IP and port shown on its screen.")
+            Text(tr("Put both devices on the same network. On the head unit enable Wireless debugging and enter the IP and port shown on its screen.", "Подключите оба устройства к одной сети. На магнитоле включите беспроводную отладку и введите IP и порт с её экрана."))
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = state.address,
@@ -157,31 +161,31 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
                 enabled = !state.busy,
             )
         } else {
-            Text("This device will be flashed. Environment checks run locally.")
+            Text(tr("This device will be flashed. Environment checks run locally.", "Это устройство будет прошито. Проверки выполняются локально."))
         }
         Spacer(Modifier.height(12.dp))
         Text(state.identity, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Button(onClick = viewModel::checkConnection, enabled = !state.busy) {
-            Text(if (state.mode == Mode.HOST) "Check connection →" else "Check this device →")
+            Text(if (state.mode == Mode.HOST) tr("Check connection →", "Проверить подключение →") else tr("Check this device →", "Проверить это устройство →"))
         }
         if (state.mode == Mode.HOST) {
             Spacer(Modifier.height(10.dp))
-            Text("or connect the head unit over USB-OTG:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("or connect the head unit over USB-OTG:", "или подключите магнитолу по USB-OTG:"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = viewModel::connectUsb, enabled = !state.busy) { Text("Connect over USB") }
+            OutlinedButton(onClick = viewModel::connectUsb, enabled = !state.busy) { Text(tr("Connect over USB", "Подключить по USB")) }
 
             Spacer(Modifier.height(16.dp))
             Text(
-                "First time on Wi-Fi? Pair once: on the head unit open “Pair device with pairing code” and enter that IP:port and the 6-digit code." +
-                    if (state.paired) "  ✓ Paired." else "",
+                tr("First time on Wi-Fi? Pair once: on the head unit open “Pair device with pairing code” and enter that IP:port and the 6-digit code.", "Первый раз по Wi-Fi? Выполните сопряжение один раз: на магнитоле откройте «Подключить устройство с кодом сопряжения» и введите этот IP:port и 6-значный код.") +
+                    if (state.paired) tr("  ✓ Paired.", "  ✓ Сопряжено.") else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = state.pairAddress,
                 onValueChange = viewModel::setPairAddress,
-                label = { Text("Pairing IP:port") },
+                label = { Text(tr("Pairing IP:port", "IP:port сопряжения")) },
                 placeholder = { Text("192.168.1.160:37755") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -191,23 +195,23 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
             OutlinedTextField(
                 value = state.pairCode,
                 onValueChange = viewModel::setPairCode,
-                label = { Text("6-digit code") },
+                label = { Text(tr("6-digit code", "6-значный код")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.busy,
             )
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(onClick = viewModel::pair, enabled = !state.busy) { Text("Pair") }
+            OutlinedButton(onClick = viewModel::pair, enabled = !state.busy) { Text(tr("Pair", "Сопряжение")) }
         }
     }
 }
 
 @Composable private fun InstallStep(state: UiState, viewModel: FlasherViewModel) {
-    Section("Install Magisk") {
-        Text("The app installs the Magisk app and the prepared image. Wait for it to finish and keep the head unit powered during the write.")
+    Section(tr("Install Magisk", "Установка Magisk")) {
+        Text(tr("The app installs the Magisk app and the prepared image. Wait for it to finish and keep the head unit powered during the write.", "Приложение установит Magisk и подготовленный образ. Дождитесь завершения и не отключайте питание магнитолы во время записи."))
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = viewModel::install, enabled = state.connected && !state.busy) { Text("Install root") }
+            Button(onClick = viewModel::install, enabled = state.connected && !state.busy) { Text(tr("Install root", "Установить root")) }
             Spacer(Modifier.padding(6.dp))
             if (state.busy) CircularProgressIndicator(Modifier.height(24.dp))
         }
@@ -218,29 +222,29 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         LogView(state)
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = viewModel::reboot, enabled = state.rebootAllowed && !state.busy) { Text("Reboot head unit") }
+        OutlinedButton(onClick = viewModel::reboot, enabled = state.rebootAllowed && !state.busy) { Text(tr("Reboot head unit", "Перезагрузить магнитолу")) }
     }
 }
 
 @Composable private fun FinishStep(state: UiState, viewModel: FlasherViewModel) {
     Section(state.setupResult) {
-        Text("1. Reboot the head unit once the write has finished.")
+        Text(tr("1. Reboot the head unit once the write has finished.", "1. Перезагрузите магнитолу после завершения записи."))
         Spacer(Modifier.height(6.dp))
-        OutlinedButton(onClick = viewModel::reboot, enabled = state.rebootAllowed && !state.busy) { Text("Reboot head unit") }
+        OutlinedButton(onClick = viewModel::reboot, enabled = state.rebootAllowed && !state.busy) { Text(tr("Reboot head unit", "Перезагрузить магнитолу")) }
         Spacer(Modifier.height(10.dp))
-        Text("2. Open the installed Magisk on the head unit. Confirm the advanced setup and wait for the reboot it offers.")
+        Text(tr("2. Open the installed Magisk on the head unit. Confirm the advanced setup and wait for the reboot it offers.", "2. Откройте установленный Magisk на магнитоле. Подтвердите расширенную установку и дождитесь предложенной перезагрузки."))
         Spacer(Modifier.height(6.dp))
-        Text("3. In host mode, reconnect on the Connection step. In local mode, just run the check.")
+        Text(tr("3. In host mode, reconnect on the Connection step. In local mode, just run the check.", "3. В режиме host переподключитесь на шаге «Подключение». В локальном режиме просто запустите проверку."))
         Spacer(Modifier.height(6.dp))
-        Text("4. Tap the button below. If Magisk asks to grant Shell access, tap Grant on the head unit.")
+        Text(tr("4. Tap the button below. If Magisk asks to grant Shell access, tap Grant on the head unit.", "4. Нажмите кнопку ниже. Если Magisk запросит доступ Shell, нажмите «Разрешить» на магнитоле."))
         Spacer(Modifier.height(12.dp))
         Row {
             Button(onClick = viewModel::verifyRoot, enabled = state.connected && !state.busy) {
-                Text("Verify head unit")
+                Text(tr("Verify head unit", "Проверить магнитолу"))
             }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = viewModel::openMagisk, enabled = state.connected && !state.busy) { Text("Open Magisk on head unit") }
+        OutlinedButton(onClick = viewModel::openMagisk, enabled = state.connected && !state.busy) { Text(tr("Open Magisk on head unit", "Открыть Magisk на магнитоле")) }
         Spacer(Modifier.height(12.dp))
         LogView(state)
     }
@@ -249,7 +253,7 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
 @Composable private fun LogView(state: UiState) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(10.dp)) {
-            if (state.log.isEmpty()) Text("Log is empty.", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            if (state.log.isEmpty()) Text(tr("Log is empty.", "Журнал пуст."), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             state.log.takeLast(200).forEach {
                 Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
@@ -262,7 +266,7 @@ fun FlasherApp(viewModel: FlasherViewModel, onPickFirmware: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(message, Modifier.padding(end = 8.dp), color = MaterialTheme.colorScheme.onErrorContainer)
-            TextButton(onClick = onDismiss) { Text("Dismiss") }
+            TextButton(onClick = onDismiss) { Text(tr("Dismiss", "Закрыть")) }
         }
     }
 }

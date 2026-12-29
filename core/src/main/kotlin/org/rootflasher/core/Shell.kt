@@ -39,5 +39,12 @@ interface Shell {
     }
 }
 
-/** Raised by every guarded failure in the core, carrying a user-facing (Russian) message. */
-class FlashException(message: String) : Exception(message)
+/** Raised by every guarded failure in the core, carrying a user-facing (localized) message. */
+open class FlashException(message: String) : Exception(message)
+
+/**
+ * A failed write that was automatically rolled back and re-verified. Carries a
+ * user-facing message; the type (not the message text) signals the rollback
+ * succeeded, so the message can be localized without changing control flow.
+ */
+class RestoredException(message: String) : FlashException(message)

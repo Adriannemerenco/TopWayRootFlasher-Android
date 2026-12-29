@@ -3,6 +3,7 @@ package org.rootflasher.transport.local
 import org.rootflasher.core.FlashException
 import org.rootflasher.core.Marker
 import org.rootflasher.core.Shell
+import org.rootflasher.core.tr
 import java.util.concurrent.TimeUnit
 
 /**
@@ -36,7 +37,7 @@ class LocalShell(private val marker: Marker) : Shell {
             // push (local→remote) and pull (remote→local) are both copy(src=args[3], dst=args[4]).
             "push", "pull" -> { copyAsRoot(arguments[3], arguments[4], seconds); "" }
             "reboot" -> { asRoot("svc power reboot || reboot", seconds); "" }
-            else -> throw FlashException("Unsupported local command: $verb")
+            else -> throw FlashException(tr("Unsupported local command: $verb", "Неподдерживаемая локальная команда: $verb"))
         }
     }
 
@@ -52,17 +53,17 @@ class LocalShell(private val marker: Marker) : Shell {
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).start()
         } catch (e: Exception) {
-            throw FlashException("Could not start process: ${e.message}")
+            throw FlashException(tr("Could not start process: ${e.message}", "Не удалось запустить процесс: ${e.message}"))
         }
         val output = process.inputStream.bufferedReader().readText()
         val finished = process.waitFor(seconds.toLong(), TimeUnit.SECONDS)
         if (!finished) {
             process.destroyForcibly()
-            throw FlashException("The command did not respond in time.")
+            throw FlashException(tr("The command did not respond in time.", "Команда не ответила вовремя."))
         }
         val text = output.trim()
         if (process.exitValue() != 0)
-            throw FlashException(text.ifEmpty { "The command failed." })
+            throw FlashException(text.ifEmpty { tr("The command failed.", "Команда завершилась с ошибкой.") })
         return text
     }
 }

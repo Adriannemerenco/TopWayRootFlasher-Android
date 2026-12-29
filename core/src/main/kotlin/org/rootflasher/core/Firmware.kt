@@ -32,12 +32,12 @@ object Firmware {
         var shift = 0
         while (shift < 64) {
             val b = stream.read()
-            if (b < 0) throw FlashException("Truncated OTA manifest.")
+            if (b < 0) throw FlashException(tr("Truncated OTA manifest.", "Усечённый манифест OTA."))
             value = value or ((b.toULong() and 127UL) shl shift)
             if (b and 128 == 0) return value
             shift += 7
         }
-        throw FlashException("Malformed OTA manifest.")
+        throw FlashException(tr("Malformed OTA manifest.", "Повреждённый манифест OTA."))
     }
 
     private fun fields(data: ByteArray): List<Field> {
@@ -50,14 +50,14 @@ object Firmware {
                 0 -> result.add(Field(number, varint(stream), EMPTY))
                 2 -> {
                     val length = varint(stream).toInt()
-                    if (length > stream.available()) throw FlashException("Invalid OTA length.")
+                    if (length > stream.available()) throw FlashException(tr("Invalid OTA length.", "Недопустимая длина OTA."))
                     val bytes = ByteArray(length)
                     readExactly(stream, bytes)
                     result.add(Field(number, 0UL, bytes))
                 }
                 1 -> stream.skip(8)
                 5 -> stream.skip(4)
-                else -> throw FlashException("Unsupported OTA manifest.")
+                else -> throw FlashException(tr("Unsupported OTA manifest.", "Неподдерживаемый манифест OTA."))
             }
         }
         return result
@@ -83,10 +83,10 @@ object Firmware {
             if (outer.getEntry("payload.bin") != null) {
                 version = readVersion(outer)
             } else {
-                val config = outer.getEntry("OS_Config") ?: throw FlashException("The ZIP has no OS_Config.")
+                val config = outer.getEntry("OS_Config") ?: throw FlashException(tr("The ZIP has no OS_Config.", "В ZIP нет OS_Config."))
                 version = outer.getInputStream(config).reader().readText().trim().trim('\u0000')
-                val entry = outer.getEntry("$version.ota.zip") ?: throw FlashException("The ZIP is missing the OTA named by OS_Config.")
-                log("Reading the OS update from the ZIP…")
+                val entry = outer.getEntry("$version.ota.zip") ?: throw FlashException(tr("The ZIP is missing the OTA named by OS_Config.", "В ZIP нет OTA, указанного в OS_Config."))
+                log(tr("Reading the OS update from the ZIP…", "Чтение обновления ОС из ZIP…"))
                 otaPath = File(work, "os.ota.zip")
                 outer.getInputStream(entry).use { input -> otaPath.outputStream().use { input.copyTo(it) } }
                 innerOtaEntry = true
@@ -97,8 +97,8 @@ object Firmware {
                 ZipFile(otaPath!!).use { ota ->
                     val otaVersion = readVersion(ota)
                     if (otaVersion != "unknown" && otaVersion != version)
-                        throw FlashException("OS_Config and OTA versions differ.")
-                    val payloadEntry = ota.getEntry("payload.bin") ?: throw FlashException("No payload.bin.")
+                        throw FlashException(tr("OS_Config and OTA versions differ.", "Версии в OS_Config и OTA различаются."))
+                    val payloadEntry = ota.getEntry("payload.bin") ?: throw FlashException(tr("No payload.bin.", "Нет payload.bin."))
                     ota.getInputStream(payloadEntry).use { input -> payloadPath.outputStream().use { input.copyTo(it) } }
                 }
             } else {
@@ -116,9 +116,9 @@ object Firmware {
             payload.readFully(header)
             if (!header.copyOfRange(0, 4).contentEquals("CrAU".toByteArray(Charsets.US_ASCII)) ||
                 readU64BE(header, 4) != 2L)
-                throw FlashException("Unsupported payload format.")
+                throw FlashException(tr("Unsupported payload format.", "Неподдерживаемый формат payload."))
             val manifestLength = readU64BE(header, 12)
-            if (manifestLength > 32L * 1024 * 1024) throw FlashException("OTA manifest too large.")
+            if (manifestLength > 32L * 1024 * 1024) throw FlashException(tr("OTA manifest too large.", "Манифест OTA слишком большой."))
             val manifest = ByteArray(manifestLength.toInt())
             payload.readFully(manifest)
             val dataBase = 24L + manifestLength + readU32BE(header, 20)
@@ -129,7 +129,7 @@ object Firmware {
                 .single { String(bytes(it, 1), Charsets.UTF_8) == "init_boot" }
             val info = fields(bytes(part, 7))
             val size = number(info, 1).toInt()
-            if (size != 8 * 1024 * 1024) throw FlashException("Expected an 8 MiB init_boot.")
+            if (size != 8 * 1024 * 1024) throw FlashException(tr("Expected an 8 MiB init_boot.", "Ожидается init_boot размером 8 МиБ."))
 
             val result = ByteArray(size)
             val ranges = ArrayList<IntArray>() // [start, end]
@@ -137,20 +137,20 @@ object Firmware {
                 val op = fields(operation.data)
                 val type = number(op, 1).toInt()
                 if (type !in intArrayOf(0, 1, 6, 8))
-                    throw FlashException("A full OTA is required, not incremental.")
+                    throw FlashException(tr("A full OTA is required, not incremental.", "Требуется полный OTA, не инкрементальный."))
                 val extents = op.filter { it.number == 6 }.map { fields(it.data) }
                 val expected = extents.sumOf { number(it, 2).toLong() * block }.toInt()
-                if (expected > size) throw FlashException("Invalid OTA operation sizes.")
+                if (expected > size) throw FlashException(tr("Invalid OTA operation sizes.", "Недопустимые размеры операций OTA."))
                 val decoded = ByteArray(expected)
                 if (type != 6) {
                     val length = number(op, 3).toInt()
-                    if (length > 32 * 1024 * 1024) throw FlashException("OTA operation too large.")
+                    if (length > 32 * 1024 * 1024) throw FlashException(tr("OTA operation too large.", "Операция OTA слишком большая."))
                     val encoded = ByteArray(length)
                     payload.seek(dataBase + number(op, 2).toLong())
                     payload.readFully(encoded)
                     val opHash = op.firstOrNull { it.number == 8 }?.data
                     if (opHash != null && !sha256Bytes(encoded).contentEquals(opHash))
-                        throw FlashException("OTA operation integrity check failed.")
+                        throw FlashException(tr("OTA operation integrity check failed.", "Проверка целостности операции OTA не пройдена."))
                     val input: InputStream = when (type) {
                         8 -> XZInputStream(ByteArrayInputStream(encoded))
                         1 -> BZip2CompressorInputStream(ByteArrayInputStream(encoded), false)
@@ -158,7 +158,7 @@ object Firmware {
                     }
                     input.use {
                         readExactly(it, decoded)
-                        if (it.read() != -1) throw FlashException("Invalid decompressed block length.")
+                        if (it.read() != -1) throw FlashException(tr("Invalid decompressed block length.", "Недопустимая длина распакованного блока."))
                     }
                 }
                 var position = 0
@@ -167,7 +167,7 @@ object Firmware {
                     val count = (number(extent, 2).toLong() * block).toInt()
                     val end = start + count
                     if (end > size || ranges.any { start < it[1] && end > it[0] })
-                        throw FlashException("Overlapping OTA blocks.")
+                        throw FlashException(tr("Overlapping OTA blocks.", "Перекрывающиеся блоки OTA."))
                     System.arraycopy(decoded, position, result, start, count)
                     ranges.add(intArrayOf(start, end))
                     position += count
@@ -175,7 +175,7 @@ object Firmware {
             }
             if (ranges.sumOf { it[1] - it[0] } != size ||
                 !sha256Bytes(result).contentEquals(bytes(info, 2)))
-                throw FlashException("init_boot failed SHA-256 verification.")
+                throw FlashException(tr("init_boot failed SHA-256 verification.", "init_boot не прошёл проверку SHA-256."))
             BootImage.validate(result)
             return FirmwareInfo(version, result, hash(result))
         }
@@ -183,7 +183,7 @@ object Firmware {
 
     private fun readVersion(archive: ZipFile): String {
         val entry = archive.getEntry("META-INF/com/android/metadata")
-            ?: throw FlashException("No OTA metadata.")
+            ?: throw FlashException(tr("No OTA metadata.", "Нет метаданных OTA."))
         val build = archive.getInputStream(entry).reader().readText().split('\n').single { it.startsWith("post-build=") }
         // Topway stores the OS version in OS_Config outside OTA. For an OTA ZIP use build timestamp.
         if (build.contains("eng.ph.20260526.161350")) return "V17.1.1_20260526.161341_OS-EN"
@@ -202,7 +202,7 @@ object Firmware {
         var offset = 0
         while (offset < buffer.size) {
             val n = stream.read(buffer, offset, buffer.size - offset)
-            if (n < 0) throw FlashException("Unexpected end of OTA data.")
+            if (n < 0) throw FlashException(tr("Unexpected end of OTA data.", "Неожиданный конец данных OTA."))
             offset += n
         }
     }

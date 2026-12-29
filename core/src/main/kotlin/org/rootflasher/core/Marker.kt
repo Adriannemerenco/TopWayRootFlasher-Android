@@ -26,8 +26,8 @@ class Marker(private val dataDir: File) {
      */
     fun marker(): String {
         val helper = File(dataDir, "factory-run-as.bin").readBytes()
-        require(Hashing.sha256(helper) == HELPER_HASH) { "The app's service data is corrupt." }
-        require(helper.size == 10160 && helper[3032].toInt() == 0) { "Invalid service data format." }
+        require(Hashing.sha256(helper) == HELPER_HASH) { tr("The app's service data is corrupt.", "Служебные данные приложения повреждены.") }
+        require(helper.size == 10160 && helper[3032].toInt() == 0) { tr("Invalid service data format.", "Недопустимый формат служебных данных.") }
         return String(helper, 2997, 35, Charsets.US_ASCII)
     }
 

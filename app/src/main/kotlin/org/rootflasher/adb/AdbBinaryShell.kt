@@ -1,5 +1,7 @@
 package org.rootflasher.adb
 
+import org.rootflasher.core.tr
+
 import org.rootflasher.core.FlashException
 import org.rootflasher.core.Shell
 import java.io.File
@@ -26,13 +28,13 @@ class AdbBinaryShell(private val adbPath: String, private val home: File) : Shel
         // Pass the code as an argument AND on stdin — different adb builds want one or the other.
         val (out, _) = exec(listOf("pair", "$host:$port", code), 30, stdin = "$code\n")
         if (!out.contains("Successfully paired"))
-            throw FlashException("Pairing failed. Check the IP:port and the 6-digit code.\n$out")
+            throw FlashException(tr("Pairing failed. Check the IP:port and the 6-digit code.\n$out", "Сопряжение не удалось. Проверьте IP:port и 6-значный код.\n$out"))
     }
 
     /** Connect to a wireless-debugging (or `adb tcpip`) endpoint; sets [target]. */
     fun connect(host: String, port: Int) {
         val (out, _) = exec(listOf("connect", "$host:$port"), 30)
-        if (!out.contains("connected to")) throw FlashException("Connect failed: $out")
+        if (!out.contains("connected to")) throw FlashException(tr("Connect failed: $out", "Подключение не удалось: $out"))
         target = "$host:$port"
     }
 
@@ -60,13 +62,13 @@ class AdbBinaryShell(private val adbPath: String, private val home: File) : Shel
         val process = try {
             pb.start()
         } catch (e: Exception) {
-            throw FlashException("Could not start adb: ${e.message}")
+            throw FlashException(tr("Could not start adb: ${e.message}", "Не удалось запустить adb: ${e.message}"))
         }
         if (stdin != null) runCatching { process.outputStream.use { it.write(stdin.toByteArray()); it.flush() } }
         val output = process.inputStream.bufferedReader().readText()
         if (!process.waitFor(seconds.toLong(), TimeUnit.SECONDS)) {
             process.destroyForcibly()
-            throw FlashException("adb did not respond in time.")
+            throw FlashException(tr("adb did not respond in time.", "adb не ответил вовремя."))
         }
         return output.trim() to process.exitValue()
     }
